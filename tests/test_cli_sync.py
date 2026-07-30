@@ -528,3 +528,20 @@ def test_use_src_files_from_cli_if_option_is_specified_in_both_config_and_cli(
     assert out.exit_code == 1
     assert "small-fake-a==0.1" in out.stdout
     assert "six==1.10.0" not in out.stdout
+
+
+@mock.patch("piptools.sync.run")
+def test_src_files_from_shared_config_section_is_ignored(run, runner, make_config_file):
+    """A shared ``[tool.pip-tools]`` table is meant for ``pip-compile``.
+
+    ``src_files`` set there must not leak into ``pip-sync``.
+    """
+    config_file = make_config_file("src-files", ["pyproject.toml"])
+
+    with open("requirements.txt", "w") as reqs_txt:
+        reqs_txt.write("six==1.10.0")
+
+    out = runner.invoke(cli, ["--dry-run", "--config", config_file.as_posix()])
+
+    assert out.exit_code == 1
+    assert "six==1.10.0" in out.stdout

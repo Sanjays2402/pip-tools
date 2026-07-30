@@ -606,9 +606,20 @@ def parse_config_file(
     assert click_context.command.name is not None
     config_section_name = click_context.command.name.removeprefix("pip-")
 
-    piptools_config.update(piptools_config.pop(config_section_name, {}))
+    config_section = piptools_config.pop(config_section_name, {})
     piptools_config.pop("compile", {})
     piptools_config.pop("sync", {})
+
+    # ``src_files`` means something different to each command, and a shared
+    # ``[tool.pip-tools]`` table is almost always written with ``pip-compile``
+    # in mind (e.g. ``src-files = ["pyproject.toml"]``). Only let ``pip-sync``
+    # pick ``src_files`` up from its own ``[tool.pip-tools.sync]`` section.
+    if config_section_name == "sync":
+        for key in list(piptools_config):
+            if _normalize_config_key(key) == "src_files":
+                del piptools_config[key]
+
+    piptools_config.update(config_section)
 
     piptools_config = _normalize_keys_in_config(piptools_config)
     piptools_config = _invert_negative_bool_options_in_config(
